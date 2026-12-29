@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Road Systems</title>
+<style>body{margin:0;background:#1a1a1a;color:#eee;font-family:system-ui;overflow:hidden}canvas{display:block}#ui{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.6);padding:8px 12px;border-radius:8px}button{background:#2a2a2a;color:#fff;border:1px solid #444;padding:6px 12px;border-radius:4px;cursor:pointer}</style></head>
+<body><div id="ui"><button id="regen">Regenerate</button></div><canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+function resize(){c.width=innerWidth;c.height=innerHeight;draw()}window.onresize=resize;
+function draw(){
+  // ground
+  ctx.fillStyle='#2a3a2a';ctx.fillRect(0,0,c.width,c.height);
+  // road
+  const roadW=c.width*0.25;
+  const cx=c.width/2;
+  ctx.fillStyle='#2a2a2a';
+  ctx.beginPath();
+  ctx.moveTo(cx-roadW*0.3,0);
+  ctx.lineTo(cx+roadW*0.3,0);
+  ctx.lineTo(cx+roadW*1.2,c.height);
+  ctx.lineTo(cx-roadW*1.2,c.height);
+  ctx.fill();
+  // center lines
+  ctx.strokeStyle='#ffcc00';
+  ctx.lineWidth=3;
+  ctx.setLineDash([30,20]);
+  ctx.beginPath();
+  ctx.moveTo(cx,0);
+  ctx.lineTo(cx,c.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // side lines
+  ctx.strokeStyle='#fff';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(cx-roadW*0.3,0);
+  ctx.lineTo(cx-roadW*1.2,c.height);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx+roadW*0.3,0);
+  ctx.lineTo(cx+roadW*1.2,c.height);
+  ctx.stroke();
+  // trees / sides
+  for(let i=0;i<12;i++){
+    const side=Math.random()>0.5?1:-1;
+    const x=cx+side*(roadW*0.8+Math.random()*c.width*0.3);
+    const y=Math.random()*c.height;
+    ctx.fillStyle='#1a3a1a';
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(x-15,y+40);
+    ctx.lineTo(x+15,y+40);
+    ctx.fill();
+  }
+}
+document.getElementById('regen').onclick=draw;c.onclick=draw;resize();
+</script></body></html>
