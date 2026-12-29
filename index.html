@@ -1,55 +1,106 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>Road Systems</title>
-<style>body{margin:0;background:#1a1a1a;color:#eee;font-family:system-ui;overflow:hidden}canvas{display:block}#ui{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.6);padding:8px 12px;border-radius:8px}button{background:#2a2a2a;color:#fff;border:1px solid #444;padding:6px 12px;border-radius:4px;cursor:pointer}</style></head>
-<body><div id="ui"><button id="regen">Regenerate</button></div><canvas id="c"></canvas>
-<script>
-const c=document.getElementById('c'),ctx=c.getContext('2d');
-function resize(){c.width=innerWidth;c.height=innerHeight;draw()}window.onresize=resize;
-function draw(){
-  // ground
-  ctx.fillStyle='#2a3a2a';ctx.fillRect(0,0,c.width,c.height);
-  // road
-  const roadW=c.width*0.25;
-  const cx=c.width/2;
-  ctx.fillStyle='#2a2a2a';
-  ctx.beginPath();
-  ctx.moveTo(cx-roadW*0.3,0);
-  ctx.lineTo(cx+roadW*0.3,0);
-  ctx.lineTo(cx+roadW*1.2,c.height);
-  ctx.lineTo(cx-roadW*1.2,c.height);
-  ctx.fill();
-  // center lines
-  ctx.strokeStyle='#ffcc00';
-  ctx.lineWidth=3;
-  ctx.setLineDash([30,20]);
-  ctx.beginPath();
-  ctx.moveTo(cx,0);
-  ctx.lineTo(cx,c.height);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // side lines
-  ctx.strokeStyle='#fff';
-  ctx.lineWidth=2;
-  ctx.beginPath();
-  ctx.moveTo(cx-roadW*0.3,0);
-  ctx.lineTo(cx-roadW*1.2,c.height);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(cx+roadW*0.3,0);
-  ctx.lineTo(cx+roadW*1.2,c.height);
-  ctx.stroke();
-  // trees / sides
-  for(let i=0;i<12;i++){
-    const side=Math.random()>0.5?1:-1;
-    const x=cx+side*(roadW*0.8+Math.random()*c.width*0.3);
-    const y=Math.random()*c.height;
-    ctx.fillStyle='#1a3a1a';
-    ctx.beginPath();
-    ctx.moveTo(x,y);
-    ctx.lineTo(x-15,y+40);
-    ctx.lineTo(x+15,y+40);
-    ctx.fill();
-  }
-}
-document.getElementById('regen').onclick=draw;c.onclick=draw;resize();
-</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road Systems</title>
+<meta name="description" content="Road Systems is a 3D road builder. Pick one of 46 kinds of route (highway, street, brick road, gravel, mud, dirt trail, sidewalk, boardwalk, railway, metro, tram, parking lot and more) and drag it across hilly ground. The land levels itself under it, with cuttings, banks, drains, bridges and tunnels where needed, plus kerbs, fences, lamps and level crossings. Move the points, swap the type, ride along it or in the cab of a train, or reshape the hills. Six landscapes, day to night. Looks like highway signs; plays like a city builder's road tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap">
+<style>
+/* Road signs: green for roads, brown for paths, yellow for rails, blue for lots; controls are white regulation plates */
+:root{color-scheme:light;--ink:#141414;--dim:#565656;--plate:#fdfdfb;--line:#d6d6d0;--b:max(8px,env(safe-area-inset-bottom));--r:max(10px,env(safe-area-inset-right));--l:max(10px,env(safe-area-inset-left));--top:max(10px,env(safe-area-inset-top))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fb0c4;color:var(--ink);font:600 15px/1.35 Overpass,"Highway Gothic",system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}button,select,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}:focus-visible{outline:3px solid #ff7a00;outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+.plate{background:var(--plate);border:2px solid var(--ink);box-shadow:0 0 0 2px var(--plate),0 3px 14px #0006;border-radius:9px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="The land in 3D. Drag to draw a road, two fingers to move the view." style="position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none"></canvas>
+<canvas id="o" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+
+<style>
+#load{position:fixed;inset:0;z-index:20;background:#2c2d2f;color:#fff;display:grid;place-items:center;transition:opacity .6s}#load.gone{opacity:0;pointer-events:none}
+#load div{width:min(84vw,430px);background:#00663b;border:3px solid #fff;box-shadow:0 0 0 4px #00663b;border-radius:14px;padding:22px 24px 20px}
+#load h1{font-weight:800;font-size:clamp(38px,11vw,54px);line-height:1;margin:0 0 10px}#msg{margin:0;font-size:17px}
+#barw{position:absolute;left:0;right:0;bottom:16vh;height:12px;overflow:hidden}#bar{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#ffc21a 0 46px,transparent 46px 84px);transition:width .2s}
+</style>
+<div id="load"><div><h1>Road Systems</h1><p id="msg">Mixing asphalt, brick and gravel</p></div><span id="barw"><b id="bar"></b></span></div>
+<script>addEventListener("error",e=>{const l=document.getElementById("load");if(l&&!l.classList.contains("gone"))document.getElementById("msg").textContent="It could not start: "+(e.message||"a file did not load. Reload to try again.")},true)</script>
+
+<style>
+#top{position:fixed;z-index:4;right:var(--r);top:var(--top);display:flex;gap:10px}#top button{width:44px;height:44px;display:grid;place-items:center;padding:0}#top svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#top [aria-expanded=true]{background:var(--ink);color:var(--plate)}
+#say{position:fixed;z-index:3;left:50%;top:calc(var(--top) + 58px);transform:translateX(-50%);width:max-content;max-width:min(90vw,520px);padding:8px 14px 6px;background:#ffc400;color:#141414;border:2px solid #141414;box-shadow:0 0 0 2px #ffc400;border-radius:8px;font-weight:700;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}#say.on{opacity:1}
+#busy{position:fixed;z-index:9;left:50%;top:42%;transform:translate(-50%,-50%);padding:14px 20px 11px;font-size:18px;font-weight:800}
+#dock{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:var(--b);width:min(calc(100vw - 16px),620px);display:grid;gap:9px;padding:2px}
+#tools{display:grid;grid-template-columns:repeat(5,1fr);overflow:hidden}#tools button{height:44px;padding:3px 0 0;border:0;background:none;font-weight:700;font-size:16px}#tools button+button{border-left:1px solid var(--line)}#tools [aria-pressed=true]{background:var(--ink);color:var(--plate)}
+#sign{background:var(--s);color:var(--t);border:2.5px solid var(--t);box-shadow:0 0 0 3px var(--s),0 3px 14px #0006;border-radius:13px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;transition:background .25s}
+#sign .nav{border:0;background:none;color:inherit;display:grid;place-items:center;padding:0}#sign .nav svg{width:30px;height:30px;fill:currentColor}
+#mid{padding:9px 0 9px;cursor:pointer}#sec{width:100%;height:50px;border-radius:6px}
+.rowt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;line-height:1}.bt{display:flex;gap:7px}.bt button{border:1.5px solid currentColor;background:none;color:inherit;border-radius:6px;padding:8px 9px 5px;font-weight:700;font-size:14px;line-height:1;white-space:nowrap}.bt [aria-expanded=true]{background:var(--t);color:var(--s)}
+#nm{margin:4px 0 7px;font-weight:800;font-size:clamp(25px,7.2vw,33px);line-height:1}#ds{margin:7px 0 0;font-size:14.5px;line-height:1.28;min-height:2.56em;text-wrap:pretty}
+#acts:not(:has(#edit:not([hidden]))){display:none}#acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}#acts>*{min-height:44px;padding:4px 12px 0;font-weight:700}#edit{display:contents}#del:not(:disabled){background:#c1121c;color:#fff;box-shadow:0 0 0 2px #c1121c,0 3px 14px #0006;border-color:#fff}
+#brush,#rideP{padding:10px 14px 8px}.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.b{min-height:44px;border:2px solid var(--ink);border-radius:7px;background:none;font-weight:700;padding:4px 6px 0}.b[aria-pressed=true]{background:var(--ink);color:var(--plate)}
+#rideP{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center}#rideN{font-size:18px;font-weight:800;line-height:1.1}
+.sheet{position:fixed;z-index:6;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px;-webkit-overflow-scrolling:touch}
+#set{right:calc(var(--r) + 2px);top:calc(var(--top) + 58px);width:min(calc(100vw - 24px),350px);max-height:calc(100dvh - var(--top) - 84px)}
+#pan{left:50%;transform:translateX(-50%);bottom:calc(var(--dock,300px) + var(--b) + 12px);width:min(calc(100vw - 20px),616px);max-height:calc(100dvh - var(--dock,300px) - 90px)}
+#list{left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 2px);width:min(calc(100vw - 20px),760px);max-height:min(76dvh,720px);padding:4px 12px 14px;z-index:7}
+#list h2{position:sticky;top:-4px;z-index:1;margin:10px -4px 8px;padding:9px 12px 5px;background:var(--s);color:var(--t);border-radius:8px;font-size:18px;font-weight:800;line-height:1}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}.gr button{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:5px 5px 4px;text-align:left}.gr canvas{width:100%;height:46px;border-radius:5px}.gr span{display:block;padding:6px 3px 0;line-height:1.1}.gr [aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.f{display:grid;grid-template-columns:auto auto;padding-top:5px;font-size:15px}.f output{justify-self:end;font-weight:800;font-variant-numeric:tabular-nums}.f input{grid-column:1/-1}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:none;cursor:pointer;touch-action:none}
+input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#141414 0 14px,#c9c9c2 14px 22px)}input::-moz-range-track{height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#141414 0 14px,#c9c9c2 14px 22px)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#ffc400;border:3px solid #141414}input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#ffc400;border:3px solid #141414}
+select{width:100%;height:44px;border:2px solid var(--ink);border-radius:7px;background:#fff;padding:3px 8px 0;font-size:16px;font-weight:700;margin-top:3px}.sheet h3{margin:12px 0 6px;font-size:17px;font-weight:800}.sheet h3:first-child{margin-top:0}#optsFor{margin:0;color:var(--dim);font-size:14px}#lands{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#sides{width:100%;margin-top:10px}
+@media (min-width:900px){#dock{left:var(--l);transform:none;width:420px}#pan{left:calc(var(--l) + 2px);transform:none;width:416px}#list{left:calc(var(--l) + 2px);transform:none}#say{top:var(--top)}}
+@media (max-height:520px){#dock{left:var(--l);transform:none;width:min(400px,48vw);gap:7px}#ds{display:none}#sec{height:40px}#nm{font-size:22px;margin:2px 0 5px}#mid{padding:6px 0 7px}#tools button,#acts>*{height:38px;min-height:38px}#pan{left:auto;right:calc(var(--r) + 2px);transform:none;bottom:var(--b);width:min(370px,46vw);max-height:calc(100dvh - 76px)}#list{max-height:calc(100dvh - 24px)}#say{top:var(--top);max-width:50vw}}
+</style>
+<div id="hud" hidden>
+  <div id="top">
+    <button id="undo" class="plate" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M8 5 3.5 9.5 8 14M4 9.5h10a6 6 0 0 1 0 12H9"/></svg></button>
+    <button id="redo" class="plate" type="button" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m16 5 4.5 4.5L16 14M20 9.5H10a6 6 0 0 0 0 12h5"/></svg></button>
+    <button id="gear" class="plate" type="button" aria-label="Land, light and settings" title="Land, light and settings" aria-expanded="false" aria-controls="set"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.4"/><circle cx="8.5" cy="17" r="2.4"/></svg></button>
+  </div>
+  <div id="say" role="status"></div><div id="busy" class="plate" role="status" hidden></div>
+  <section id="set" class="plate sheet" aria-label="Land, light and settings" hidden>
+    <h3>Land</h3><div id="lands"></div>
+    <h3>Light and weather</h3>
+    <label class="f" for="hour"><span>Time</span><output id="hourO"></output><input id="hour" type="range" min="4" max="24" step="0.25"></label>
+    <label class="f" for="wet"><span>Rain-wet</span><output id="wetO"></output><input id="wet" type="range" min="0" max="1" step="0.05"></label>
+    <h3>World</h3>
+    <label class="f" for="traffic"><span>Cars and trains</span><output id="trafficO"></output><input id="traffic" type="range" min="0" max="2" step="0.25"></label>
+    <label class="f" for="trees"><span>Trees</span><output id="treesO"></output><input id="trees" type="range" min="0" max="1.6" step="0.2"></label>
+    <label for="q">Picture quality<select id="q"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    <div class="two"><button id="demo" class="b" type="button">Sample roads</button><button id="clear" class="b" type="button">Clear all</button></div>
+  </section>
+  <section id="pan" class="plate sheet" aria-label="Shape of the route" hidden>
+    <p id="optsFor"></p>
+    <div class="g2">
+      <label class="f" id="fw" for="width"><span>Width</span><output id="widthO"></output><input id="width" type="range"></label>
+      <label class="f" id="fg" for="grade"><span>Steepest slope</span><output id="gradeO"></output><input id="grade" type="range" min="0.3" max="2.5" step="0.1"></label>
+      <label class="f" id="fs" for="smooth"><span>Levelling</span><output id="smoothO"></output><input id="smooth" type="range" min="0.2" max="3" step="0.1"></label>
+      <label class="f" for="bank"><span>Bank slopes</span><output id="bankO"></output><input id="bank" type="range" min="0.4" max="2.2" step="0.1"></label>
+      <label class="f" for="wear"><span>Age</span><output id="wearO"></output><input id="wear" type="range" min="0" max="1" step="0.05"></label>
+    </div>
+    <div class="g2" id="fx"><label for="cross">Where it crosses<select id="cross"><option value="auto">Automatic</option><option value="level">Level crossing</option><option value="over">Go over</option><option value="under">Go under</option></select></label><label for="bridge">Bridges<select id="bridge"></select></label></div>
+    <div class="g2" id="ft"><label id="fl" for="train">Train<select id="train"></select></label><button id="station" class="b" type="button" aria-pressed="true" style="align-self:end;margin-top:10px">Station</button></div>
+    <button id="sides" class="b" type="button" aria-pressed="true">Kerbs, fences, lamps and plants</button>
+  </section>
+  <section id="list" class="plate sheet" aria-label="All kinds of route" hidden></section>
+  <div id="dock">
+    <div id="acts"><div id="edit" hidden><button id="del" class="plate" type="button">Delete</button><button id="flip" class="plate" type="button">Ride it</button></div><button id="opts" class="plate" type="button" aria-expanded="false" aria-controls="pan">Shape</button></div>
+    <div id="tools" class="plate" role="group" aria-label="What dragging does"><button type="button" data-t="look" aria-pressed="false">Look</button><button type="button" data-t="draw" aria-pressed="true">Draw</button><button type="button" data-t="edit" aria-pressed="false">Edit</button><button type="button" data-t="land" aria-pressed="false">Land</button><button type="button" data-t="ride" aria-pressed="false">Ride</button></div>
+    <div id="sign"><button class="nav" id="prev" type="button" aria-label="Previous kind"><svg viewBox="0 0 24 24"><path d="M12 3 3 12l9 9v-5.6h9V8.6h-9Z"/></svg></button><div id="mid"><div class="rowt"><span id="grp"></span><span class="bt"><button id="opt2" type="button" aria-expanded="false" aria-controls="pan">Shape</button><button id="all" type="button" aria-expanded="false" aria-controls="list">See all</button></span></div><h1 id="nm"></h1><canvas id="sec" aria-hidden="true"></canvas><p id="ds"></p></div><button class="nav" id="next" type="button" aria-label="Next kind"><svg viewBox="0 0 24 24"><path d="m12 3 9 9-9 9v-5.6H3V8.6h9Z"/></svg></button></div>
+    <div id="brush" class="plate" hidden><div class="seg" id="brushes"><button class="b" type="button" data-b="raise">Raise</button><button class="b" type="button" data-b="dig">Dig</button><button class="b" type="button" data-b="flat">Flatten</button><button class="b" type="button" data-b="smooth">Smooth</button></div><label class="f" for="size"><span>Brush size</span><output id="sizeO"></output><input id="size" type="range" min="5" max="60" step="1" value="16"></label></div>
+    <div id="rideP" class="plate" hidden><span id="rideN"></span><button id="turn" class="b" type="button">Turn</button><button id="fast" class="b" type="button">Speed</button><button id="exit" class="b" type="button">Stop</button></div>
+  </div>
+</div>
+<script>new ResizeObserver(e=>document.documentElement.style.setProperty('--dock',e[0].target.offsetHeight+'px')).observe(document.getElementById('dock'))</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
